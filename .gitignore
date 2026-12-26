@@ -1,0 +1,11 @@
+.conta/
+.projeto
+.saida
+.dominio
+.ferramenta/
+firebase.json
+firestore.rules
+firebase-debug.log
+*.zip
+*chave*.json
+.env*

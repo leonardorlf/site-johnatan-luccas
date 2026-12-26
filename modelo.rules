@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function podeEditar() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email in ['EMAIL_DO_DONO'];
+    }
+    // só o conteúdo do site, em texto e com tamanho limitado; ninguém apaga nem cria outros documentos
+    match /site/publico {
+      allow get: if true;
+      allow create, update: if podeEditar()
+        && request.resource.data.keys().hasOnly(['json', 'quando'])
+        && request.resource.data.json is string
+        && request.resource.data.json.size() < 200000;
+    }
+    match /acesso/teste { allow get: if podeEditar(); }
+  }
+}

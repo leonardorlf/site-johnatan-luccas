@@ -1,0 +1,41 @@
+# Publica o site sozinho no Firebase sempre que algo é aprovado na versão principal (main)
+name: Publicar o site
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', 'prepara.py', '.github/workflows/publicar.yml']
+  pull_request:
+    paths: ['public/**', 'prepara.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publicar-${{ github.ref }}
+jobs:
+  site:
+    name: Conferir e publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Conferir se nada quebrou
+        run: python3 confere.py
+      - name: Publicar no Firebase
+        if: github.event_name != 'pull_request'
+        env:
+          CHAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          P=$(python3 -c "import json;print(json.load(open('.firebaserc'))['projects']['default'])")
+          if [ -z "$CHAVE" ]; then
+            echo "::warning::Falta ligar este GitHub ao Firebase. Siga o passo 2 do guia (ligar.sh). Nada foi publicado."
+            exit 0
+          fi
+          python3 prepara.py "$P"
+          umask 077; printf '%s' "$CHAVE" > "$RUNNER_TEMP/chave.json"
+          trap 'rm -f "$RUNNER_TEMP/chave.json"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/chave.json" npx -y firebase-tools@16.0.1 deploy --only hosting --project "$P" --non-interactive
+          curl -sf --retry 5 --retry-delay 5 "https://$P.web.app/" | grep -q "Johnatan Luccas"
+          echo "### No ar: https://johnatanluccas.com.br" >> "$GITHUB_STEP_SUMMARY"
